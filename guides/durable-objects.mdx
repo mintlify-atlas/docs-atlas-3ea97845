@@ -1,0 +1,158 @@
+---
+title: "Use sqlfu in Cloudflare Durable Objects"
+description: "sqlfu runs migrations synchronously at Durable Object startup. Each DO instance has its own SQLite database — sqlfu manages schema per-instance."
+---
+
+Durable Objects give each instance its own private SQLite database. A code deploy updates the Worker bundle, but existing Durable Object storage stays whatever that instance has applied so far. sqlfu handles this by running `migrate()` synchronously in the constructor — before the first request is served.
+
+## Project shape
+
+Give each Durable Object class its own sqlfu project:
+
+```text
+src/durable-objects/counter/
+├── definitions.sql
+├── migrations/
+│   └── 20260506000000_create_counter.sql
+├── sql/
+│   ├── queries.sql
+│   └── .generated/
+├── sqlfu.config.ts
+└── counter.ts
+```
+
+If you have several Durable Object classes with different schemas, give each one its own folder and pass `--config` explicitly:
+
+```bash
+npx sqlfu --config src/durable-objects/counter/sqlfu.config.ts draft
+npx sqlfu --config src/durable-objects/counter/sqlfu.config.ts generate
+```
+
+## Config
+
+Durable Object storage is not available to the Node CLI as a simple local file, so the typical Durable Object config omits `db`. sqlfu uses `.sqlfu/app.db` as a local authoring database for commands that need one, while `draft` and `generate` still read from `definitions.sql` and migration files.
+
+```typescript sqlfu.config.ts
+import {defineConfig} from 'sqlfu';
+
+export default defineConfig({
+  definitions: './definitions.sql',
+  migrations: './migrations',
+  queries: './sql',
+  generate: {
+    sync: true,
+  },
+});
+```
+
+`generate.sync: true` matters because Durable Object SQLite is synchronous. Generated query wrappers accept a `SyncClient` and return rows directly instead of promises.
+
+## Author schema and queries
+
+<Steps>
+  <Step title="Write your schema">
+    Author the schema in `definitions.sql`:
+
+    ```sql definitions.sql
+    create table counters (
+      name text primary key not null,
+      value integer not null default 0
+    );
+    ```
+  </Step>
+
+  <Step title="Write your queries">
+    Author runtime queries in `sql/queries.sql`:
+
+    ```sql sql/queries.sql
+    /** @name incrementCounter */
+    insert into counters (name, value)
+    values (:name, 1)
+    on conflict (name) do update set value = value + 1
+    returning name, value;
+    ```
+  </Step>
+
+  <Step title="Draft, generate, and commit">
+    Run the standard sqlfu commands:
+
+    ```bash
+    npx sqlfu --config src/durable-objects/counter/sqlfu.config.ts draft
+    npx sqlfu --config src/durable-objects/counter/sqlfu.config.ts generate
+    ```
+
+    Commit the reviewed `migrations/*.sql` files. The generated migration bundle at `migrations/.generated/migrations.ts` is what the Durable Object imports at runtime.
+  </Step>
+</Steps>
+
+## Durable Object runtime
+
+Import `migrate` from the generated module and call it in the constructor:
+
+```typescript counter.ts
+import {DurableObject} from 'cloudflare:workers';
+import {createDurableObjectClient} from 'sqlfu';
+
+import {migrate} from './migrations/.generated/migrations.ts';
+import {incrementCounter} from './sql/.generated/queries.sql.ts';
+
+type Env = {};
+
+export class CounterObject extends DurableObject {
+  client: ReturnType<typeof createDurableObjectClient>;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+
+    this.client = createDurableObjectClient(ctx.storage);
+    migrate(this.client);
+  }
+
+  fetch(request: Request) {
+    const url = new URL(request.url);
+    const name = url.searchParams.get('name') || 'default';
+    const row = incrementCounter(this.client, {name});
+
+    return Response.json(row);
+  }
+}
+```
+
+<Warning>
+  Pass `ctx.storage`, not `ctx.storage.sql`. The full storage object lets sqlfu use Durable Objects' `transactionSync()` API so each migration is applied inside a real storage transaction with per-migration rollback on failure. If you only need ad-hoc query access without migrations, pass `{sql: ctx.storage.sql}` explicitly.
+</Warning>
+
+## How runtime migrations work
+
+`migrate()` is synchronous and idempotent. It checks the `sqlfu_migrations` table in that object's private SQLite database, skips migrations already recorded there, and applies only the files that are missing from the bundle.
+
+Because the Durable Object migrator is synchronous, calling `migrate(this.client)` directly in the constructor is enough — the object does not serve a request before the constructor returns, so no `await` or deferred initialization is needed.
+
+### What happens if an applied migration is missing
+
+sqlfu treats a missing applied migration as a migration-history integrity problem. If a Durable Object instance has recorded `sqlfu_migrations` rows for migrations that are no longer present in the generated bundle, `migrate()` fails with a deleted-applied-migration error before applying any newer migrations.
+
+<Note>
+  This is intentional. sqlfu does not synthesize missing SQL at runtime. Runtime schema changes still need reviewable migration files because renames, destructive changes, and backfills are product decisions. Use `sqlfu draft` to turn `definitions.sql` changes into migration files before deploying.
+</Note>
+
+### Generated migration bundle
+
+`sqlfu generate` emits `migrations/.generated/migrations.ts` when `migrations` is configured. This file is a plain TypeScript bundle containing your migration SQL as string literals — no filesystem reads at runtime. Commit both `migrations/*.sql` and the generated bundle. The `migrate` export is what your Durable Object calls.
+
+## Read next
+
+<CardGroup cols={2}>
+  <Card title="Migration model" icon="list" href="/migrations">
+    The four authorities, pending migrations, history drift, and what each command mutates.
+  </Card>
+  <Card title="Cloudflare D1 guide" icon="cloud" href="/guides/cloudflare-d1">
+    Connect sqlfu to a deployed D1 database for CLI and UI access.
+  </Card>
+  <Card title="Adapters reference" icon="plug" href="/adapters">
+    The Durable Object adapter snippet and full compatibility matrix.
+  </Card>
+  <Card title="Getting started" icon="rocket" href="/getting-started">
+    The base SQL → draft → generate workflow.
+  </Card>
+</CardGroup>

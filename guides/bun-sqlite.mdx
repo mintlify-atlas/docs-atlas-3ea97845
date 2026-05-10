@@ -1,0 +1,115 @@
+---
+title: "Use sqlfu with bun:sqlite on Bun"
+description: "sqlfu works with bun:sqlite, Bun's built-in SQLite module. The createBunClient adapter is synchronous — generated wrappers return rows directly."
+---
+
+Bun ships with `bun:sqlite`, a built-in SQLite module that needs no separate install. The `createBunClient` adapter wraps it as a `SyncClient`, so generated query wrappers return rows directly — no `await` required on each call.
+
+<Steps>
+  <Step title="Install sqlfu">
+    `bun:sqlite` is already included in Bun, so you only need to install sqlfu itself:
+
+    ```bash
+    bun install sqlfu
+    ```
+  </Step>
+
+  <Step title="Configure sqlfu">
+    Create `sqlfu.config.ts` in your project root. Set `generate.sync: true` so generated wrappers match the synchronous `bun:sqlite` driver:
+
+    ```typescript sqlfu.config.ts
+    import {defineConfig} from 'sqlfu';
+
+    export default defineConfig({
+      db: './db/app.sqlite',
+      definitions: './definitions.sql',
+      migrations: './migrations',
+      queries: './sql',
+      generate: {
+        sync: true,
+      },
+    });
+    ```
+
+    <Note>
+      `generate.sync: true` produces wrappers that accept a `SyncClient` and return rows directly. Without it, generated wrappers default to async and require `await` at each call site.
+    </Note>
+  </Step>
+
+  <Step title="Write schema and queries">
+    Add your schema to `definitions.sql`:
+
+    ```sql definitions.sql
+    create table jobs (
+      id integer primary key,
+      name text not null,
+      status text not null
+    );
+    ```
+
+    Add a query to `sql/queries.sql`:
+
+    ```sql sql/queries.sql
+    /** @name listJobsByStatus */
+    select id, name, status
+    from jobs
+    where status = :status
+    order by id;
+    ```
+  </Step>
+
+  <Step title="Draft, migrate, and generate">
+    Run the standard sqlfu commands:
+
+    ```bash
+    npx sqlfu draft
+    npx sqlfu migrate
+    npx sqlfu generate
+    ```
+
+    This creates the migration file, applies it to the database, and generates TypeScript wrappers into `sql/.generated/`.
+  </Step>
+
+  <Step title="Create the client and call your queries">
+    Import `Database` from `bun:sqlite`, open the file, wrap it with `createBunClient`, and call the generated wrapper:
+
+    ```typescript src/db.ts
+    import {Database} from 'bun:sqlite';
+    import {createBunClient} from 'sqlfu';
+
+    import {listJobsByStatus} from './sql/.generated/queries.sql.ts';
+
+    const db = new Database('./db/app.sqlite');
+    const client = createBunClient(db);
+
+    const pendingJobs = listJobsByStatus(client, {status: 'pending'});
+    ```
+
+    The generated wrapper is the same wrapper you would call with `node:sqlite` or `better-sqlite3` when `generate.sync: true` is set. Swap the adapter, keep the rest of the code unchanged.
+  </Step>
+</Steps>
+
+## Sync behavior
+
+`bun:sqlite` is synchronous. sqlfu preserves that — `createBunClient` returns a `SyncClient`, and every generated wrapper and `client.all(...)` call returns rows directly:
+
+```typescript
+// No await needed
+const jobs = listJobsByStatus(client, {status: 'pending'});
+const rows = client.all({sql: 'select * from jobs', params: []});
+```
+
+<Tip>
+  If you ever need to talk to a remote database from Bun — for example, a Turso Cloud instance — use `@libsql/client` with `createLibsqlClient` instead. That client is async but shares the same generated wrapper signatures, so the application logic stays the same.
+</Tip>
+
+## Read next
+
+<CardGroup cols={2}>
+  <Card title="Adapters reference" icon="plug" href="/adapters">
+    Every adapter snippet and the full sync/async compatibility matrix.
+  </Card>
+  <Card title="Type generation from SQL" icon="wand-magic-sparkles" href="/typegen">
+    Params, list params, INSERT objects, and generated row types.
+  </Card>
+</CardGroup>

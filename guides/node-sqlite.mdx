@@ -1,0 +1,176 @@
+---
+title: "Use sqlfu with Node.js SQLite drivers"
+description: "Set up sqlfu with node:sqlite (Node 22+) or better-sqlite3 on Node.js. Both are synchronous drivers — generated wrappers return rows directly."
+---
+
+Node.js offers two solid SQLite driver options for sqlfu: the built-in `node:sqlite` module (Node 22+) and the `better-sqlite3` npm package. Both are synchronous, which means sqlfu's generated query wrappers return rows directly — no `await` needed on the call site.
+
+<Steps>
+  <Step title="Install sqlfu">
+    <CodeGroup>
+
+    ```bash npm
+    npm install sqlfu
+    ```
+
+    ```bash pnpm
+    pnpm add sqlfu
+    ```
+
+    ```bash yarn
+    yarn add sqlfu
+    ```
+
+    </CodeGroup>
+
+    Then install the driver you want to use. `node:sqlite` is built into Node 22+ and needs no install. For `better-sqlite3`:
+
+    <CodeGroup>
+
+    ```bash npm
+    npm install better-sqlite3
+    ```
+
+    ```bash pnpm
+    pnpm add better-sqlite3
+    ```
+
+    ```bash yarn
+    yarn add better-sqlite3
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Configure sqlfu">
+    Create `sqlfu.config.ts` in your project root. Point `db` at a local SQLite file and set `generate.sync: true` so generated wrappers match the synchronous driver:
+
+    ```typescript sqlfu.config.ts
+    import {defineConfig} from 'sqlfu';
+
+    export default defineConfig({
+      db: './db/app.sqlite',
+      definitions: './definitions.sql',
+      migrations: './migrations',
+      queries: './sql',
+      generate: {
+        sync: true,
+      },
+    });
+    ```
+
+    <Note>
+      `generate.sync: true` tells sqlfu that your driver is synchronous. Generated wrappers accept a `SyncClient` and return rows directly instead of promises.
+    </Note>
+  </Step>
+
+  <Step title="Write schema and queries">
+    Add your schema to `definitions.sql`:
+
+    ```sql definitions.sql
+    create table posts (
+      id integer primary key,
+      slug text not null unique,
+      title text not null,
+      published integer not null default 0
+    );
+    ```
+
+    Add a query to `sql/queries.sql`:
+
+    ```sql sql/queries.sql
+    /** @name findPostBySlug */
+    select id, slug, title
+    from posts
+    where slug = :slug
+    limit 1;
+    ```
+  </Step>
+
+  <Step title="Draft, migrate, and generate">
+    Run the standard sqlfu commands to create the migration and generate TypeScript wrappers:
+
+    ```bash
+    npx sqlfu draft
+    npx sqlfu migrate
+    npx sqlfu generate
+    ```
+  </Step>
+
+  <Step title="Create the client and call your queries">
+    Choose the driver that fits your project:
+
+    <Tabs>
+      <Tab title="node:sqlite">
+        `node:sqlite` is built into Node 22+ — no install required:
+
+        ```typescript src/db.ts
+        import {DatabaseSync} from 'node:sqlite';
+        import {createNodeSqliteClient} from 'sqlfu';
+
+        import {findPostBySlug} from './sql/.generated/queries.sql.ts';
+
+        const db = new DatabaseSync('./db/app.sqlite');
+        const client = createNodeSqliteClient(db);
+
+        const post = findPostBySlug(client, {slug: 'hello-world'});
+        ```
+      </Tab>
+      <Tab title="better-sqlite3">
+        `better-sqlite3` provides a mature, well-tested native driver:
+
+        ```typescript src/db.ts
+        import Database from 'better-sqlite3';
+        import {createBetterSqlite3Client} from 'sqlfu';
+
+        import {findPostBySlug} from './sql/.generated/queries.sql.ts';
+
+        const db = new Database('./db/app.sqlite');
+        const client = createBetterSqlite3Client(db);
+
+        const post = findPostBySlug(client, {slug: 'hello-world'});
+        ```
+      </Tab>
+      <Tab title="libsql (native embedded)">
+        `libsql` gives you a local embedded libSQL database with sync support:
+
+        ```typescript src/db.ts
+        import Database from 'libsql';
+        import {createLibsqlSyncClient} from 'sqlfu';
+
+        import {findPostBySlug} from './sql/.generated/queries.sql.ts';
+
+        const db = new Database('./db/app.sqlite');
+        const client = createLibsqlSyncClient(db);
+
+        const post = findPostBySlug(client, {slug: 'hello-world'});
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+## Sync behavior
+
+All three Node drivers in this guide are synchronous. sqlfu preserves that — a `SyncClient` built on `node:sqlite`, `better-sqlite3`, or native `libsql` returns rows directly from every call:
+
+```typescript
+// No await needed
+const post = findPostBySlug(client, {slug: 'hello-world'});
+const rows = client.all({sql: 'select * from posts', params: []});
+```
+
+<Tip>
+  If you want to use a local SQLite file during development and a remote Turso Cloud database in production without changing any application code, use `@libsql/client` with `url: 'file:app.db'` locally and `libsql://...` in production. See the [Turso and libSQL guide](/guides/turso-libsql).
+</Tip>
+
+## Read next
+
+<CardGroup cols={2}>
+  <Card title="Adapters reference" icon="plug" href="/adapters">
+    Every adapter snippet and the full sync/async compatibility matrix.
+  </Card>
+  <Card title="Runtime client" icon="database" href="/client">
+    The shared `SyncClient` interface and how sync stays sync.
+  </Card>
+</CardGroup>

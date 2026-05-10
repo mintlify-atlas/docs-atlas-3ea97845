@@ -1,133 +1,85 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "sqlfu: SQL-first toolkit for SQLite"
+description: "sqlfu keeps SQL as the source language for schema, migrations, queries, type generation, and formatting — TypeScript types come second."
 ---
 
-## Setting up
+sqlfu is a SQLite-first toolkit built around one idea: SQL should be the source language for your data layer. Schema lives in `definitions.sql`, migrations are SQL files, queries are checked-in `.sql` files, and TypeScript wrappers are generated automatically. You write SQL; sqlfu handles the rest.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Get started" icon="rocket" href="/getting-started">
+    Build a posts app from scratch — schema, migrations, typed queries — in under ten minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Configuration" icon="gear" href="/configuration">
+    Set up `sqlfu.config.ts` with your database, migrations, and query directories.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Runtime client" icon="database" href="/client">
+    Learn the shared `Client` interface and how sync adapters stay sync.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Adapters" icon="plug" href="/adapters">
+    Copy-paste snippets for Node, Bun, Turso, D1, Durable Objects, Expo, and more.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Core capabilities
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="SQL migrations" icon="code-branch" href="/migrations">
+    Schema diff engine turns `definitions.sql` changes into reviewable migration files.
+  </Card>
+  <Card title="Type generation" icon="wand-magic-sparkles" href="/typegen">
+    `.sql` query files become TypeScript wrappers with inferred params and result rows.
+  </Card>
+  <Card title="Observability" icon="chart-line" href="/observability">
+    Route query names to OpenTelemetry spans, Sentry, PostHog, and Datadog with one hook.
+  </Card>
+  <Card title="Runtime validation" icon="shield-check" href="/runtime-validation">
+    Opt into zod, valibot, arktype, or zod-mini validation baked into generated wrappers.
+  </Card>
+  <Card title="SQL formatter" icon="align-left" href="/formatter">
+    Opinionated SQLite formatter — CLI, ESLint rule, or programmatic API.
+  </Card>
+  <Card title="Lint plugin" icon="magnifying-glass" href="/lint-plugin">
+    ESLint rules that enforce SQL-first conventions and catch stale generated types.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## How it works
 
-## Make your content agent ready
+sqlfu organizes your data layer into four artifacts:
 
-Make your docs work for humans and AI agents alike.
+- **`definitions.sql`** — the schema you want right now
+- **`migrations/`** — the ordered history of schema changes
+- **`sql/`** — your checked-in query files
+- **`sql/.generated/`** — TypeScript wrappers generated from your queries
 
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
+<Steps>
+  <Step title="Define your schema">
+    Write your desired schema in `definitions.sql`. This is the single source of truth.
+  </Step>
+  <Step title="Draft a migration">
+    Run `sqlfu draft`. sqlfu diffs your schema against migration history and writes the next migration file for you to review.
+  </Step>
+  <Step title="Generate typed wrappers">
+    Run `sqlfu generate`. Each `.sql` query file becomes a TypeScript function with typed params and result rows.
+  </Step>
+  <Step title="Call your queries">
+    Import the generated function and call it with your client. Types flow through automatically.
+  </Step>
+</Steps>
 
-## Need inspiration?
+## Platform guides
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="Node.js" icon="node-js" href="/guides/node-sqlite">
+    Use `node:sqlite` (Node 22+) or `better-sqlite3` for local development.
+  </Card>
+  <Card title="Cloudflare D1" icon="cloud" href="/guides/cloudflare-d1">
+    Connect sqlfu to a deployed D1 database via the HTTP API.
+  </Card>
+  <Card title="Durable Objects" icon="cube" href="/guides/durable-objects">
+    Run sqlfu migrations at startup inside every Durable Object instance.
+  </Card>
+  <Card title="Turso / libSQL" icon="database" href="/guides/turso-libsql">
+    Local embedded or remote Turso Cloud with the same typed client surface.
+  </Card>
+</CardGroup>

@@ -1,0 +1,129 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "sqlfu",
+  "projectDescription": "A SQLite-first toolkit that keeps SQL as the source language for schema, migrations, queries, type generation, formatting, and diffing — with TypeScript types and wrappers generated automatically.",
+  "theme": "luma",
+  "primaryColor": "#e9c9a5",
+  "lightColor": "#8c8474",
+  "darkColor": "#1e1614",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "getting-started",
+              "configuration"
+            ]
+          },
+          {
+            "group": "Runtime",
+            "pages": [
+              "client",
+              "adapters",
+              "errors"
+            ]
+          },
+          {
+            "group": "SQL Tooling",
+            "pages": [
+              "migrations",
+              "typegen",
+              "formatter",
+              "lint-plugin"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "observability",
+              "runtime-validation",
+              "outbox",
+              "agent-skill"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Runtimes",
+            "pages": [
+              "guides/node-sqlite",
+              "guides/bun-sqlite",
+              "guides/turso-libsql",
+              "guides/expo-sqlite",
+              "guides/sqlite-wasm"
+            ]
+          },
+          {
+            "group": "Cloudflare",
+            "pages": [
+              "guides/cloudflare-d1",
+              "guides/durable-objects",
+              "guides/cloudflare-alchemy"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/better-auth",
+              "integrations/opentelemetry"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "SQL-first schema authoring via definitions.sql",
+    "Automatic TypeScript type generation from .sql query files",
+    "Schema diff engine for migration drafting",
+    "Sync/async adapter support for every major SQLite driver",
+    "Normalized SqlfuError with cross-adapter .kind discriminator",
+    "instrument() hook for OpenTelemetry, Sentry, PostHog, and Datadog",
+    "Optional runtime validation with zod, valibot, arktype, or zod-mini",
+    "ESLint plugin enforcing SQL-first conventions",
+    "Transactional outbox / job-queue built on SQLite",
+    "Admin UI for schema, migrations, and queries in the browser"
+  ],
+  "publicApiSurface": [
+    "createNodeSqliteClient",
+    "createBetterSqlite3Client",
+    "createBunClient",
+    "createLibsqlClient",
+    "createLibsqlSyncClient",
+    "createD1Client",
+    "createDurableObjectClient",
+    "createExpoSqliteClient",
+    "createSqliteWasmClient",
+    "createTursoDatabaseClient",
+    "createTursoServerlessClient",
+    "instrument",
+    "instrument.otel",
+    "instrument.onError",
+    "SqlfuError",
+    "applyMigrations",
+    "migrationsFromBundle",
+    "defineConfig",
+    "sqliteDialect",
+    "prettifyStandardSchemaError",
+    "sqlfu generate (CLI)",
+    "sqlfu draft (CLI)",
+    "sqlfu migrate (CLI)",
+    "sqlfu check (CLI)",
+    "sqlfu format (CLI)",
+    "sqlfu sync (CLI)",
+    "sqlfu goto (CLI)",
+    "sqlfu baseline (CLI)",
+    "sqlfu/lint-plugin",
+    "sqlfu/outbox",
+    "sqlfu/cloudflare",
+    "sqlfu/better-auth",
+    "sqlfu/api"
+  ]
+}

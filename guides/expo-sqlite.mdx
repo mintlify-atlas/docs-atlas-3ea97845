@@ -1,0 +1,135 @@
+---
+title: "Use sqlfu with Expo SQLite on React Native"
+description: "sqlfu works with expo-sqlite for React Native apps. The createExpoSqliteClient adapter provides async access to on-device SQLite storage."
+---
+
+`expo-sqlite` gives React Native apps on-device SQLite storage. The `createExpoSqliteClient` adapter wraps an `expo-sqlite` database handle as an `AsyncClient`, so generated query wrappers return promises and work naturally with `async/await` in your components and hooks.
+
+<Steps>
+  <Step title="Install dependencies">
+    <CodeGroup>
+
+    ```bash npm
+    npm install sqlfu expo-sqlite
+    ```
+
+    ```bash pnpm
+    pnpm add sqlfu expo-sqlite
+    ```
+
+    ```bash yarn
+    yarn add sqlfu expo-sqlite
+    ```
+
+    </CodeGroup>
+
+    <Note>
+      `expo-sqlite` requires Expo SDK 50 or later for the async API (`openDatabaseAsync`). Older versions used a synchronous API. This guide covers the async API.
+    </Note>
+  </Step>
+
+  <Step title="Configure sqlfu">
+    The mobile runtime cannot read migration files from disk at runtime — they must be bundled. Leave `db` out of the config; sqlfu uses `definitions.sql` for type generation and generates a migration bundle that the app imports directly:
+
+    ```typescript sqlfu.config.ts
+    import {defineConfig} from 'sqlfu';
+
+    export default defineConfig({
+      definitions: './definitions.sql',
+      migrations: './migrations',
+      queries: './sql',
+    });
+    ```
+
+    Generated wrappers are async by default, matching `expo-sqlite`.
+  </Step>
+
+  <Step title="Write schema and queries">
+    Add your schema to `definitions.sql`:
+
+    ```sql definitions.sql
+    create table todos (
+      id integer primary key,
+      title text not null,
+      completed integer not null default 0
+    );
+    ```
+
+    Add a query to `sql/queries.sql`:
+
+    ```sql sql/queries.sql
+    /** @name listTodos */
+    select id, title, completed
+    from todos
+    order by id;
+    ```
+  </Step>
+
+  <Step title="Draft and generate">
+    Run the authoring commands on your development machine:
+
+    ```bash
+    npx sqlfu draft
+    npx sqlfu generate
+    ```
+
+    `sqlfu draft` writes the next migration file to `migrations/`. `sqlfu generate` creates TypeScript wrappers in `sql/.generated/` and the migration bundle in `migrations/.generated/migrations.ts`. Both are committed to your repo and bundled into the app.
+
+    <Note>
+      Do not run `sqlfu migrate` as your app's migration step. Instead, import the generated `migrate` function and call it at database open time — see the next step.
+    </Note>
+  </Step>
+
+  <Step title="Open the database and call your queries">
+    Open the database with `SQLite.openDatabaseAsync`, wrap it with `createExpoSqliteClient`, and apply migrations before returning the client:
+
+    ```typescript src/db.ts
+    import * as SQLite from 'expo-sqlite';
+    import {createExpoSqliteClient} from 'sqlfu';
+
+    import {migrate} from './migrations/.generated/migrations.ts';
+    import {listTodos} from './sql/.generated/queries.sql.ts';
+
+    export async function openAppDatabase() {
+      const db = await SQLite.openDatabaseAsync('app.db');
+      const client = createExpoSqliteClient(db);
+
+      await migrate(client);
+
+      return client;
+    }
+
+    export async function loadTodos() {
+      const client = await openAppDatabase();
+      return listTodos(client);
+    }
+    ```
+
+    The migration bundle is idempotent. It applies any missing migrations and skips ones already recorded in the on-device `sqlfu_migrations` table. Calling it on every app open is safe.
+  </Step>
+</Steps>
+
+## Async behavior
+
+`expo-sqlite` is asynchronous. All generated wrappers and `client.all(...)` calls return promises:
+
+```typescript
+// await required
+const todos = await listTodos(client);
+const rows = await client.all({sql: 'select * from todos', params: []});
+```
+
+<Warning>
+  Do not pass `generate.sync: true` in your `sqlfu.config.ts` for an Expo project. The `expo-sqlite` driver is async, and setting `sync: true` would produce wrappers that do not match the adapter's actual behavior.
+</Warning>
+
+## Read next
+
+<CardGroup cols={2}>
+  <Card title="Adapters reference" icon="plug" href="/adapters">
+    The Expo SQLite adapter snippet and the full compatibility matrix.
+  </Card>
+  <Card title="SQL migrations" icon="code-branch" href="/migrations">
+    Migration history, the generated bundle, and drift detection.
+  </Card>
+</CardGroup>
